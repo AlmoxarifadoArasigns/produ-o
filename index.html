@@ -431,19 +431,24 @@ function playNewJobSound(){
  if(!soundEnabled) return;
  const player=document.getElementById('newJobAudio');
  if(!player) return;
- if(!audioUnlocked){
-  pendingNewJobSound=true;
-  console.warn('Áudio aguardando ativação manual do navegador pelo botão SOM ON.');
-  return;
- }
+ // Tenta tocar imediatamente junto com o alerta visual. Não bloqueia a tentativa
+ // apenas porque a página foi recarregada; o navegador decide se permite autoplay.
  try{
   player.pause();
   player.currentTime=0;
   player.muted=false;
   player.volume=1;
   const playback=player.play();
-  if(playback && typeof playback.catch==='function') playback.catch(e=>{pendingNewJobSound=true;audioUnlocked=false;console.warn('MP3 bloqueado pelo navegador:',e);updateSoundButton();});
- }catch(e){pendingNewJobSound=true;audioUnlocked=false;console.warn('MP3 não pôde ser reproduzido:',e);updateSoundButton();}
+  if(playback && typeof playback.catch==='function') playback.catch(e=>{
+   pendingNewJobSound=true;
+   console.warn('O navegador bloqueou o áudio automático. Ative SOM ON uma vez nesta página para liberar os próximos alertas:',e);
+   updateSoundButton();
+  });
+ }catch(e){
+  pendingNewJobSound=true;
+  console.warn('MP3 não pôde ser reproduzido:',e);
+  updateSoundButton();
+ }
 }
 function unlockAndPreviewAudio(){
  const player=document.getElementById('newJobAudio');
