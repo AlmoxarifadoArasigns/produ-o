@@ -165,6 +165,8 @@ body>*{position:relative;z-index:1}
 .newjob-kicker{font-size:clamp(13px,1.5vw,20px);font-weight:900;letter-spacing:5px;color:var(--orange);margin-bottom:18px}
 .newjob-number{font-size:clamp(64px,13vw,160px);font-weight:1000;line-height:1;color:#fff;letter-spacing:2px;text-shadow:0 0 28px rgba(255,138,36,.35)}
 .newjob-material{font-size:clamp(16px,2.1vw,27px);font-weight:800;color:#ffb36d;margin-top:22px;max-width:80vw;line-height:1.35;text-transform:uppercase;letter-spacing:1px}
+.newjob-detail{font-size:clamp(15px,1.55vw,22px);font-weight:750;color:#f2f5f8;margin-top:12px;max-width:82vw;line-height:1.35}
+.newjob-detail span{color:#ffad61;font-weight:900;letter-spacing:.8px}
 .newjob-caption{font-size:clamp(12px,1.4vw,18px);font-weight:700;letter-spacing:3px;color:#a9bac9;margin-top:18px}
 .newjob-line{width:72px;height:4px;background:var(--orange);border-radius:9px;margin:24px auto 0;box-shadow:0 0 18px var(--orange)}
 @media(max-width:600px){.newjob-box{padding:28px 22px;width:88vw}.newjob-kicker{letter-spacing:3px}}
@@ -187,6 +189,8 @@ body>*{position:relative;z-index:1}
  <div class="newjob-box">
   <div class="newjob-kicker">✦ NOVO JOB NA PRODUÇÃO ✦</div>
   <div class="newjob-number" id="newJobNumber">#0000</div>
+  <div class="newjob-detail" id="newJobCustomer"><span>CLIENTE:</span> IDENTIFICANDO...</div>
+  <div class="newjob-detail" id="newJobItem"><span>ITEM:</span> IDENTIFICANDO...</div>
   <div class="newjob-material" id="newJobMaterial">MATERIAL: IDENTIFICANDO...</div>
   <div class="newjob-caption">JOB RECEBIDO • HOLDPRINT</div>
   <div class="newjob-line"></div>
@@ -334,14 +338,23 @@ function getJobMaterial(raw){
  walk(raw,0,"");
  return found.length ? found.slice(0,3).join(" • ") : "MATERIAL NÃO INFORMADO NO HOLDPRINT";
 }
+function escapeHtml(value){
+ return String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
 function showNewJobAlert(newJobs){
  const overlay=document.getElementById("newJobOverlay");
  const number=document.getElementById("newJobNumber");
  const material=document.getElementById("newJobMaterial");
+ const customer=document.getElementById("newJobCustomer");
+ const item=document.getElementById("newJobItem");
  if(!overlay||!number||!newJobs.length) return;
  const first=newJobs[0];
  const jobId=typeof first==="object" ? first.id : first;
  number.textContent="#"+jobId;
+ const customerName=typeof first==="object" ? (first.name || first.raw?.customerName || "CLIENTE NÃO INFORMADO") : "CLIENTE DO TESTE";
+ const itemName=typeof first==="object" ? (first.desc || first.raw?.title || first.raw?.productName || "ITEM NÃO INFORMADO") : "ITEM DO TESTE";
+ if(customer) customer.innerHTML="<span>CLIENTE:</span> "+escapeHtml(customerName);
+ if(item) item.innerHTML="<span>ITEM:</span> "+escapeHtml(itemName);
  if(material){
   const materialText=typeof first==="object" ? getJobMaterial(first.raw) : "MATERIAL DO JOB DE TESTE";
   material.textContent="MATERIAL: "+materialText;
@@ -577,13 +590,13 @@ setInterval(loadNews,15*60*1000);
 loadHoldprint();
 
 // Atualiza os dados sem recarregar a página, mantendo o monitor estável.
-let refreshIn = 60;
+let refreshIn = 15;
 const refreshCounter = document.getElementById('refreshCountdown');
 setInterval(() => {
   refreshIn--;
   if (refreshCounter) refreshCounter.textContent = refreshIn;
   if (refreshIn <= 0) {
-    refreshIn = 60;
+    refreshIn = 15;
     loadHoldprint();
   }
 }, 1000);
