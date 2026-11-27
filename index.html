@@ -25,8 +25,9 @@ main{padding:22px 28px 30px;max-width:1800px;margin:auto}.heading{display:flex;j
 .wallcard{background:var(--panel);border:1px solid #2b3947;border-top:3px solid var(--accent);border-radius:11px;padding:17px;min-width:0;animation:fadeIn .7s ease both}
 .walltop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:17px}
 .wallcard h4{font-size:17px;margin:0 0 7px}.wallcard p{font-size:12px;color:var(--muted);margin:0 0 20px;min-height:30px}
-.wallinfo{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:12px;font-size:9px;color:var(--muted);flex-wrap:wrap}
-.wallinfo b{display:block;color:var(--text);font-size:11px;margin-top:5px}
+.wallinfo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;border-top:1px solid var(--line);padding-top:12px;font-size:9px;color:var(--muted)}
+.wallinfo>span{min-width:0;display:block}.wallinfo>span:last-child{text-align:right;white-space:nowrap}
+.wallinfo b{display:block;color:var(--text);font-size:11px;margin-top:5px;white-space:nowrap;line-height:1.25}
 .wallprogress{height:5px;background:#263442;border-radius:8px;margin-top:15px;overflow:hidden}.wallprogress i{display:block;height:100%;background:var(--accent);border-radius:8px}
 .wallfooter{border-top:1px solid var(--line);padding:12px 2px 0}
 .pager{display:flex;gap:6px}.pager i{width:7px;height:7px;border-radius:50%;background:#40505f}.pager i.active{width:21px;border-radius:5px;background:var(--orange)}
@@ -41,7 +42,7 @@ main{padding:22px 28px 30px;max-width:1800px;margin:auto}.heading{display:flex;j
 .wallmeta{padding:2px 2px 12px;border-bottom:1px solid var(--line)}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px;box-shadow:0 0 9px var(--green)}
 .conveyor-viewport{height:510px;overflow:hidden;position:relative;mask-image:linear-gradient(to bottom,transparent 0%,#000 5%,#000 95%,transparent 100%)}
-.conveyor-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 0;animation:conveyorMove 240s linear infinite}
+.conveyor-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 0;animation:conveyorMove 100s linear infinite}
 .conveyor-track:hover{animation-play-state:paused}
 .wallcard{background:var(--panel);border:1px solid #2b3947;border-left:4px solid var(--accent);border-radius:10px;padding:13px 15px;min-width:0;min-height:154px;box-shadow:0 5px 16px #0002}
 .walltop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}.job-order{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:28px;padding:0 7px;margin-right:7px;border-radius:7px;background:var(--orange);color:#101820;font-size:14px;font-weight:900;letter-spacing:0}.jobid{color:#fff;font-size:11px}
@@ -78,7 +79,7 @@ main{width:100%;max-width:none;height:calc(100vh - 100px);min-height:0;flex:1;pa
 .jobwall{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:10px 13px;border-radius:12px}
 .wallmeta{flex:0 0 24px;padding:0 2px 7px;font-size:10px}
 .conveyor-viewport{height:auto;flex:1 1 auto;min-height:0;overflow:hidden;mask-image:linear-gradient(to bottom,transparent 0%,#000 2%,#000 98%,transparent 100%)}
-.conveyor-track{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px;padding:8px 0;animation-duration:240s}
+.conveyor-track{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px;padding:8px 0;animation-duration:100s}
 .wallcard{min-height:0;height:100%;padding:12px 15px;border-radius:10px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
 .walltop{margin-bottom:9px}
 .job-order{min-width:44px;height:38px;font-size:20px;margin-right:10px}
@@ -170,7 +171,14 @@ function formatDate(value){
    " • " + d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 }
 function getDueDate(job){
- return job.deliveryExpected || job.deliveryNeeded || "";
+ // No Holdprint, "Necessidade de entrega" é o prazo correto exibido no card.
+ return job.deliveryNeeded || job.deliveryExpected || "";
+}
+function getDueTimestamp(job){
+ const value = job && job.raw ? getDueDate(job.raw) : getDueDate(job || {});
+ if(!value) return Number.POSITIVE_INFINITY;
+ const timestamp = new Date(value).getTime();
+ return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
 }
 function isLate(job){
  const due = getDueDate(job);
@@ -210,7 +218,7 @@ function renderJobs(){
  const total = jobs.length;
  const today = new Date(); today.setHours(0,0,0,0);
  const todayCount = jobs.filter(j=>{
-  const d = new Date(j.raw.deliveryExpected || j.raw.deliveryNeeded || "");
+  const d = new Date(j.raw.deliveryNeeded || j.raw.deliveryExpected || "");
   return !Number.isNaN(d.getTime()) && d.toDateString() === today.toDateString();
  }).length;
  const lateCount = jobs.filter(j=>j.late).length;
@@ -241,7 +249,9 @@ function loadHoldprint(){
     // e exclui os que já estão na etapa Faturamento.
     .filter(job => job.isFinalized !== true)
     .filter(job => !normalizeText(job.currentProductionStepName).includes("faturamento"))
-    .map(mapJob);
+    .map(mapJob)
+    // Prioridade da fila: prazo de Necessidade de entrega mais próximo primeiro.
+    .sort((a,b) => getDueTimestamp(a) - getDueTimestamp(b));
    const incomingIds = incoming.map(j=>String(j.id));
    const previous = JSON.parse(localStorage.getItem(JOBS_SEEN_KEY) || "[]");
    if(previous.length){
