@@ -237,7 +237,9 @@ function loadHoldprint(){
     throw new Error(response && response.error ? response.error : "Resposta inesperada da API");
    }
    const incoming = response.data
-    // Exclui apenas a etapa Faturamento; mantém todas as outras etapas.
+    // Replica o filtro "Abertos" do Holdprint: mantém jobs não finalizados
+    // e exclui os que já estão na etapa Faturamento.
+    .filter(job => job.isFinalized !== true)
     .filter(job => !normalizeText(job.currentProductionStepName).includes("faturamento"))
     .map(mapJob);
    const incomingIds = incoming.map(j=>String(j.id));
