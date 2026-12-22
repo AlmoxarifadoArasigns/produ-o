@@ -607,10 +607,6 @@ body>*{position:relative;z-index:1}
 .pcp-title{font-size:17px;font-weight:850;margin-top:3px}
 .pcp-sub{font-size:11px;color:#9aabba;margin-top:4px}
 .pcp-admin-btn{border:1px solid #ff8a24;background:#ff8a24;color:#101820;border-radius:9px;padding:10px 13px;font-weight:900;white-space:nowrap}
-.pcp-head-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.pcp-test-btn{border:1px solid #42c78a;background:#14291f;color:#8de5b7;border-radius:9px;padding:10px 12px;font-weight:900;white-space:nowrap}
-.pcp-test-btn.active{border-color:#ff9a38;background:#382516;color:#ffc18a}
-@media(max-width:1050px){.production-pcp-column .pcp-head-actions{width:100%}.production-pcp-column .pcp-head-actions button{flex:1}}
 .pcp-kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .pcp-kpi{background:#0a1118;border:1px solid #293b4b;border-radius:8px;padding:7px 10px;font-size:10px;color:#aebdca}
 .pcp-kpi b{color:#fff;font-size:14px;margin-right:4px}
@@ -715,7 +711,7 @@ body>*{position:relative;z-index:1}
 <section class="pcp-panel" aria-label="Planejamento e controle da produção">
  <div class="pcp-head">
   <div><div class="pcp-kicker">ARASIGNS • PLANEJAMENTO E CONTROLE</div><div class="pcp-title">PCP — Distribuição por setor</div><div class="pcp-sub">Distribua manualmente as OS recebidas do Holdprint e acompanhe cada etapa.</div></div>
-  <div class="pcp-head-actions"><button class="pcp-test-btn" id="pcpSoundTestBtn" type="button" onclick="testPcpSound()">🔊 TESTAR SOM</button><button class="pcp-admin-btn" type="button" onclick="openPcpAdmin()">⚙ ADMINISTRAR OS</button></div>
+  <button class="pcp-admin-btn" type="button" onclick="openPcpAdmin()">⚙ ADMINISTRAR OS</button>
  </div>
   <div class="pcp-sectors" id="pcpSectors">
   <div class="pcp-sector" style="--pcp-color:#a879ff"><div class="pcp-sector-head">ARTE <small>0 OS</small></div><div class="pcp-empty">Aguardando distribuição</div></div>
@@ -980,7 +976,6 @@ function persistPcpAssignments(){
  localStorage.setItem(PCP_KEY,JSON.stringify(pcpAssignments));
 }
 function pcpJobById(id){return jobs.find(j=>String(j.id)===String(id));}
-
 function renderPcp(){
  const root=document.getElementById("pcpSectors");
  if(!root)return;
@@ -1004,10 +999,15 @@ function renderPcp(){
   </div>`;
  }).join("");
  root.innerHTML=sectorMarkup;
- document.getElementById("pcpAssigned").textContent=Object.keys(pcpAssignments).filter(id=>Object.values(pcpAssignments[id].sectors||{}).some(x=>x)).length;
- document.getElementById("pcpPending").textContent=pending;
- document.getElementById("pcpDone").textContent=done;
- document.getElementById("pcpSync").textContent=lastApiUpdate?"Holdprint • "+lastApiUpdate.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Aguardando Holdprint";
+ // Os indicadores foram removidos do layout; atualiza apenas os elementos que ainda existem.
+ const assignedEl=document.getElementById("pcpAssigned");
+ const pendingEl=document.getElementById("pcpPending");
+ const doneEl=document.getElementById("pcpDone");
+ const syncEl=document.getElementById("pcpSync");
+ if(assignedEl) assignedEl.textContent=Object.keys(pcpAssignments).filter(id=>Object.values(pcpAssignments[id].sectors||{}).some(x=>x)).length;
+ if(pendingEl) pendingEl.textContent=pending;
+ if(doneEl) doneEl.textContent=done;
+ if(syncEl) syncEl.textContent=lastApiUpdate?"Holdprint • "+lastApiUpdate.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Aguardando Holdprint";
 }
 function openPcpAdmin(){
  const modal=document.getElementById("pcpModal");
@@ -1107,26 +1107,6 @@ function playNewJobSound(){
 }
 const PCP_DAILY_ALARM_KEY='arasigns_pcp_daily_alarm_played';
 let pendingDailyAlarm=false;
-function testPcpSound(){
- const player=document.getElementById('pcpDailyAudio');
- if(!player){alert('Áudio do alarme não encontrado.');return;}
- try{
-  player.pause();
-  player.currentTime=0;
-  player.muted=false;
-  player.volume=1;
-  const result=player.play();
-  if(result&&typeof result.catch==='function'){
-   result.catch(err=>{
-    alert('O navegador bloqueou o áudio. Clique primeiro em SOM ON no topo da página e tente novamente.');
-    console.warn('Teste do áudio do PCP bloqueado:',err);
-   });
-  }
- }catch(err){
-  alert('Não foi possível reproduzir o áudio. Verifique as permissões do navegador.');
-  console.warn(err);
- }
-}
 function playPcpDailyAudio(){
  const player=document.getElementById('pcpDailyAudio');
  if(!player)return;
