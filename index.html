@@ -608,6 +608,10 @@ body>*{position:relative;z-index:1}
 .pcp-sub{font-size:11px;color:#9aabba;margin-top:4px}
 .pcp-admin-btn{border:1px solid #ff8a24;background:#ff8a24;color:#101820;border-radius:9px;padding:10px 13px;font-weight:900;white-space:nowrap}
 .pcp-kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.pcp-search-wrap{margin:0 0 12px}
+.pcp-search{width:100%;height:38px;background:#0a1118;border:1px solid #34495a;border-radius:8px;padding:0 12px;color:#edf3fa;font-size:12px;outline:none}
+.pcp-search:focus{border-color:#ff9a38;box-shadow:0 0 0 2px #ff9a3822}
+.pcp-search::placeholder{color:#718496}
 .pcp-kpi{background:#0a1118;border:1px solid #293b4b;border-radius:8px;padding:7px 10px;font-size:10px;color:#aebdca}
 .pcp-kpi b{color:#fff;font-size:14px;margin-right:4px}
 .pcp-sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
@@ -754,6 +758,9 @@ body>*{position:relative;z-index:1}
  <div class="pcp-head">
   <div><div class="pcp-kicker">ARASIGNS • PLANEJAMENTO E CONTROLE</div><div class="pcp-title">PCP — Distribuição por setor</div><div class="pcp-sub">Distribua manualmente as OS recebidas do Holdprint e acompanhe cada etapa.</div></div>
   <button class="pcp-admin-btn" type="button" onclick="openPcpAdmin()">⚙ ADMINISTRAR OS</button>
+ </div>
+ <div class="pcp-search-wrap">
+  <input class="pcp-search" id="pcpJobSearch" type="search" inputmode="numeric" placeholder="Pesquisar número do job..." aria-label="Pesquisar número do job" oninput="setPcpJobSearch(this.value)">
  </div>
   <div class="pcp-sectors" id="pcpSectors">
   <div class="pcp-sector" style="--pcp-color:#a879ff"><div class="pcp-sector-head">ARTE <small>0 OS</small></div><div class="pcp-empty">Aguardando distribuição</div></div>
@@ -1008,6 +1015,7 @@ const PCP_SECTORS = [
  {id:"serralheria",label:"SERRALHERIA",color:"#35c978"},
  {id:"instalacao",label:"INSTALAÇÃO",color:"#ff4d4f"}
 ];
+let pcpJobSearchTerm = "";
 let pcpAssignments = loadPcpAssignments();
 let pcpDb = null;
 let pcpRemoteIds = new Set();
@@ -1105,6 +1113,10 @@ async function savePcpAssignmentsToCloud(){
   setPcpCloudStatus("ERRO AO SALVAR • VERIFIQUE AS REGRAS",true);
  }finally{pcpCloudWriteInProgress=false;}
 }
+function setPcpJobSearch(value){
+ pcpJobSearchTerm=String(value||"").trim().replace(/^#/, "").toLowerCase();
+ renderPcp();
+}
 function pcpJobById(id){return jobs.find(j=>String(j.id)===String(id));}
 function renderPcp(){
  const root=document.getElementById("pcpSectors");
@@ -1112,7 +1124,10 @@ function renderPcp(){
  let assigned=0,pending=0,done=0;
  const sectorMarkup=PCP_SECTORS.map(sector=>{
   const allTasks=Object.values(pcpAssignments).filter(item=>item.sectors && item.sectors[sector.id]);
-  const tasks=allTasks.filter(item=>!item.sectors[sector.id].done);
+  const filteredTasks=pcpJobSearchTerm
+   ? allTasks.filter(item=>String(item.jobId||"").toLowerCase().includes(pcpJobSearchTerm))
+   : allTasks;
+  const tasks=filteredTasks.filter(item=>!item.sectors[sector.id].done);
   if(allTasks.length) assigned++;
   pending+=tasks.length;
   done+=allTasks.filter(item=>item.sectors[sector.id].done).length;
@@ -1125,7 +1140,7 @@ function renderPcp(){
   }).join("");
   return `<div class="pcp-sector" style="--pcp-color:${sector.color}">
    <div class="pcp-sector-head">${sector.label}<small>${tasks.length} OS</small></div>
-   <div class="pcp-list">${cards||'<div class="pcp-empty">Fila vazia</div>'}</div>
+   <div class="pcp-list">${cards||(pcpJobSearchTerm?'<div class="pcp-empty">Job não encontrado neste setor</div>':'<div class="pcp-empty">Fila vazia</div>')}</div>
   </div>`;
  }).join("");
  root.innerHTML=sectorMarkup;
