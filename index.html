@@ -609,6 +609,7 @@ body>*{position:relative;z-index:1}
 .pcp-admin-btn{border:1px solid #ff8a24;background:#ff8a24;color:#101820;border-radius:9px;padding:10px 13px;font-weight:900;white-space:nowrap}
 .pcp-kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .pcp-search-wrap{margin:0 0 12px}
+.pcp-admin-search-wrap{margin:0 0 12px}
 .pcp-search{width:100%;height:38px;background:#0a1118;border:1px solid #34495a;border-radius:8px;padding:0 12px;color:#edf3fa;font-size:12px;outline:none}
 .pcp-search:focus{border-color:#ff9a38;box-shadow:0 0 0 2px #ff9a3822}
 .pcp-search::placeholder{color:#718496}
@@ -773,6 +774,7 @@ body>*{position:relative;z-index:1}
  <div class="pcp-dialog">
   <div class="pcp-dialog-head"><div><div class="pcp-kicker">ADMINISTRAÇÃO DO PCP</div><h3>Distribuir ordens de serviço</h3></div><button class="pcp-close" type="button" onclick="closePcpAdmin()">✕</button></div>
   <p class="pcp-help">As OS são carregadas diretamente da lista do Holdprint. Marque todos os setores que devem receber cada OS. A mesma OS pode ficar em mais de um setor.</p>
+  <div class="pcp-admin-search-wrap"><input id="pcpAdminSearch" class="pcp-search" type="search" inputmode="numeric" placeholder="Pesquisar número do job..." aria-label="Pesquisar número do job no administrador" oninput="filterPcpAdminJobs(this.value)"></div>
   <div id="pcpJobRows"><div class="pcp-empty">Carregando ordens do Holdprint...</div></div>
   <div class="pcp-modal-actions"><button class="pcp-cancel" type="button" onclick="closePcpAdmin()">Fechar</button><button class="pcp-save" type="button" onclick="savePcpAssignments()">Salvar distribuição</button></div>
  </div>
@@ -1165,10 +1167,19 @@ function openPcpAdmin(){
     const checked=!!(saved.sectors&&saved.sectors[sector.id]&&!saved.sectors[sector.id].done);
     return `<label class="pcp-check"><input type="checkbox" data-pcp-job="${escapeHtml(job.id)}" data-pcp-sector="${sector.id}" ${checked?"checked":""}>${sector.label}</label>`;
    }).join("");
-   return `<div class="pcp-job-row"><div class="pcp-job-info"><b>OS #${escapeHtml(job.id)}</b><span>${escapeHtml(job.desc||"Serviço não informado")}</span></div><div class="pcp-checks">${checks}</div></div>`;
+   return `<div class="pcp-job-row" data-pcp-admin-job="${escapeHtml(job.id)}"><div class="pcp-job-info"><b>OS #${escapeHtml(job.id)}</b><span>${escapeHtml(job.desc||"Serviço não informado")}</span></div><div class="pcp-checks">${checks}</div></div>`;
   }).join("");
  }
+ const search=document.getElementById("pcpAdminSearch");
+ if(search) search.value="";
  modal.classList.add("open");
+}
+function filterPcpAdminJobs(value){
+ const term=String(value||"").trim().replace(/^#/,"").toLowerCase();
+ document.querySelectorAll("#pcpJobRows .pcp-job-row").forEach(row=>{
+  const job=String(row.dataset.pcpAdminJob||"").toLowerCase();
+  row.style.display=(!term||job.includes(term))?"":"none";
+ });
 }
 function closePcpAdmin(){document.getElementById("pcpModal").classList.remove("open");}
 function savePcpAssignments(){
