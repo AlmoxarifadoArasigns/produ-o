@@ -608,12 +608,6 @@ body>*{position:relative;z-index:1}
 .pcp-sub{font-size:11px;color:#9aabba;margin-top:4px}
 .pcp-admin-btn{border:1px solid #ff8a24;background:#ff8a24;color:#101820;border-radius:9px;padding:10px 13px;font-weight:900;white-space:nowrap}
 .pcp-kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.pcp-search-wrap{position:relative;margin:0 0 10px}
-.pcp-search{width:100%;height:36px;padding:0 12px 0 36px;background:#0a1118;border:1px solid #34495a;border-radius:8px;color:#edf3f8;font-size:12px;outline:none}
-.pcp-search:focus{border-color:#ff9a38;box-shadow:0 0 0 2px #ff9a3822}
-.pcp-search::placeholder{color:#8293a3}
-.pcp-search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#8293a3;font-size:15px;pointer-events:none}
-.pcp-search-count{font-size:9px;color:#8293a3;margin:0 2px 8px;text-align:right}
 .pcp-kpi{background:#0a1118;border:1px solid #293b4b;border-radius:8px;padding:7px 10px;font-size:10px;color:#aebdca}
 .pcp-kpi b{color:#fff;font-size:14px;margin-right:4px}
 .pcp-sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
@@ -720,12 +714,6 @@ body>*{position:relative;z-index:1}
  .production-pcp-column .pcp-task button{font-size:11px;padding:8px 10px}
 }
 
-
-/* Botão de envio rápido dos jobs do setor pelo WhatsApp */
-.pcp-sector-head{display:flex;align-items:center;gap:6px}
-.pcp-sector-head>span{min-width:0}
-.pcp-whatsapp-btn{margin-left:auto;border:1px solid #25d366;background:#123b2b;color:#7cf0a7;border-radius:6px;padding:4px 6px;font-size:9px;font-weight:800;line-height:1.2;cursor:pointer;white-space:nowrap}
-.pcp-whatsapp-btn:hover{background:#17613d;color:#fff}
 </style>
 </head>
 <body>
@@ -767,8 +755,6 @@ body>*{position:relative;z-index:1}
   <div><div class="pcp-kicker">ARASIGNS • PLANEJAMENTO E CONTROLE</div><div class="pcp-title">PCP — Distribuição por setor</div><div class="pcp-sub">Distribua manualmente as OS recebidas do Holdprint e acompanhe cada etapa.</div></div>
   <button class="pcp-admin-btn" type="button" onclick="openPcpAdmin()">⚙ ADMINISTRAR OS</button>
  </div>
-  <div class="pcp-search-wrap"><span class="pcp-search-icon">⌕</span><input class="pcp-search" id="pcpSearch" type="search" placeholder="Pesquisar OS, cliente ou serviço..." autocomplete="off" oninput="setPcpSearch(this.value)"></div>
-  <div class="pcp-search-count" id="pcpSearchCount" aria-live="polite"></div>
   <div class="pcp-sectors" id="pcpSectors">
   <div class="pcp-sector" style="--pcp-color:#a879ff"><div class="pcp-sector-head">ARTE <small>0 OS</small></div><div class="pcp-empty">Aguardando distribuição</div></div>
   <div class="pcp-sector" style="--pcp-color:#56a9ff"><div class="pcp-sector-head">PRODUÇÃO <small>0 OS</small></div><div class="pcp-empty">Aguardando distribuição</div></div>
@@ -804,6 +790,8 @@ body>*{position:relative;z-index:1}
   </section>
   <div class="note" id="connectionNote">CONECTANDO AO HOLDPRINT...</div>
 </main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 function tick(){
  const d=new Date();
@@ -1021,8 +1009,11 @@ const PCP_SECTORS = [
  {id:"instalacao",label:"INSTALAÇÃO",color:"#ff4d4f"}
 ];
 let pcpAssignments = loadPcpAssignments();
-let pcpSearchQuery = "";
-function setPcpSearch(value){pcpSearchQuery=String(value||"").trim().toLocaleLowerCase("pt-BR");renderPcp();}
+let pcpDb = null;
+let pcpRemoteIds = new Set();
+let pcpCloudReady = false;
+let pcpCloudWriteInProgress = false;
+let pcpCloudStatusText = "CONECTANDO AO FIRESTORE...";
 
 function loadPcpAssignments(){
  try{
@@ -1031,7 +1022,88 @@ function loadPcpAssignments(){
  }catch(e){return {};}
 }
 function persistPcpAssignments(){
+ // Mantém uma cópia local como contingência, mas o Firestore é a fonte compartilhada.
  localStorage.setItem(PCP_KEY,JSON.stringify(pcpAssignments));
+}
+function setPcpCloudStatus(message, isError=false){
+ pcpCloudStatusText=message;
+ const el=document.getElementById("pcpSync");
+ if(el){el.textContent=message;el.style.color=isError?"#ff7777":"";}
+}
+function startPcpFirebase(){
+ try{
+  if(!window.firebase || !firebase.initializeApp || !firebase.firestore){
+   setPcpCloudStatus("FIREBASE INDISPONÍVEL • USANDO DADOS LOCAIS",true);return;
+  }
+  const firebaseConfig={
+   apiKey:"AIzaSyDlViq3oe4bEays_ldJYR5Vru0oykmHiII",
+   authDomain:"arasigns-central-producao.firebaseapp.com",
+   projectId:"arasigns-central-producao",
+   storageBucket:"arasigns-central-producao.firebasestorage.app",
+   messagingSenderId:"1038977134644",
+   appId:"1:1038977134644:web:71e8be9b1ce4f784d29a61"
+  };
+  if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  pcpDb=firebase.firestore();
+  const assignmentsRef=pcpDb.collection("pcpAssignments");
+  assignmentsRef.onSnapshot(async snapshot=>{
+   pcpRemoteIds=new Set(snapshot.docs.map(doc=>doc.id));
+   const remote={};
+   snapshot.docs.forEach(doc=>{remote[doc.id]=doc.data();});
+   // Primeira inicialização: migra os dados locais existentes uma única vez,
+   // sem substituir uma migração já iniciada por outro computador.
+   if(!pcpCloudReady && snapshot.empty){
+    const local=loadPcpAssignments();
+    const marker=pcpDb.collection("appMetadata").doc("pcpMigrationV1");
+    await pcpDb.runTransaction(async tx=>{
+     const markerSnap=await tx.get(marker);
+     if(!markerSnap.exists){
+      Object.entries(local).forEach(([id,item])=>tx.set(assignmentsRef.doc(String(id)),item));
+      tx.set(marker,{completed:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),source:"localStorage"});
+     }
+    });
+    const migrated=await assignmentsRef.get();
+    pcpRemoteIds=new Set(migrated.docs.map(doc=>doc.id));
+    pcpAssignments={};
+    migrated.docs.forEach(doc=>{pcpAssignments[doc.id]=doc.data();});
+    pcpCloudReady=true;
+    persistPcpAssignments();
+    renderPcp();
+    setPcpCloudStatus("SINCRONIZADO EM TEMPO REAL");
+    return;
+   }
+   pcpAssignments=remote;
+   pcpCloudReady=true;
+   persistPcpAssignments();
+   renderPcp();
+   setPcpCloudStatus("SINCRONIZADO EM TEMPO REAL");
+  },error=>{
+   console.error("Erro no listener do PCP/Firestore:",error);
+   setPcpCloudStatus("ERRO FIRESTORE • VERIFIQUE AS REGRAS",true);
+  });
+ }catch(error){
+  console.error("Falha ao iniciar Firebase do PCP:",error);
+  setPcpCloudStatus("FALHA AO CONECTAR FIRESTORE",true);
+ }
+}
+async function savePcpAssignmentsToCloud(){
+ if(!pcpDb || !pcpCloudReady){
+  setPcpCloudStatus("SEM CONEXÃO • ALTERAÇÃO SALVA LOCALMENTE",true);return;
+ }
+ if(pcpCloudWriteInProgress)return;
+ pcpCloudWriteInProgress=true;
+ setPcpCloudStatus("SALVANDO NO FIRESTORE...");
+ try{
+  const batch=pcpDb.batch();
+  const desiredIds=new Set(Object.keys(pcpAssignments));
+  Object.entries(pcpAssignments).forEach(([id,item])=>batch.set(pcpDb.collection("pcpAssignments").doc(String(id)),item));
+  pcpRemoteIds.forEach(id=>{if(!desiredIds.has(id))batch.delete(pcpDb.collection("pcpAssignments").doc(id));});
+  await batch.commit();
+  setPcpCloudStatus("SINCRONIZADO EM TEMPO REAL");
+ }catch(error){
+  console.error("Erro ao salvar PCP no Firestore:",error);
+  setPcpCloudStatus("ERRO AO SALVAR • VERIFIQUE AS REGRAS",true);
+ }finally{pcpCloudWriteInProgress=false;}
 }
 function pcpJobById(id){return jobs.find(j=>String(j.id)===String(id));}
 function renderPcp(){
@@ -1040,31 +1112,23 @@ function renderPcp(){
  let assigned=0,pending=0,done=0;
  const sectorMarkup=PCP_SECTORS.map(sector=>{
   const allTasks=Object.values(pcpAssignments).filter(item=>item.sectors && item.sectors[sector.id]);
-  const tasks=allTasks.filter(item=>{
-   if(item.sectors[sector.id].done)return false;
-   if(!pcpSearchQuery)return true;
-   const haystack=[item.jobId,item.name,item.desc].map(v=>String(v||"")).join(" ").toLocaleLowerCase("pt-BR");
-   return haystack.includes(pcpSearchQuery);
-  });
+  const tasks=allTasks.filter(item=>!item.sectors[sector.id].done);
   if(allTasks.length) assigned++;
   pending+=tasks.length;
   done+=allTasks.filter(item=>item.sectors[sector.id].done).length;
   const cards=tasks.map(item=>{
    return `<article class="pcp-task">
     <div class="pcp-task-top"><span>OS #${escapeHtml(item.jobId)}</span></div>
-    <div class="pcp-task-desc" title="${escapeHtml(item.name||item.desc||"Serviço não informado")}">${escapeHtml(item.desc||item.name||"Serviço não informado")}</div>
+    <div class="pcp-task-desc" title="${escapeHtml(item.desc||"Serviço não informado")}">${escapeHtml(item.desc||"Serviço não informado")}</div>
     <button type="button" onclick="togglePcpDone('${escapeHtml(item.jobId)}','${sector.id}')">✓ DAR BAIXA</button>
    </article>`;
   }).join("");
-  const whatsappButton = `<button class="pcp-whatsapp-btn" type="button" title="Enviar jobs de ${sector.label} para o responsável no WhatsApp" aria-label="Enviar jobs de ${sector.label} para o responsável no WhatsApp" onclick="sendPcpSectorWhatsApp('${sector.id}')">↗</button>`;
   return `<div class="pcp-sector" style="--pcp-color:${sector.color}">
-   <div class="pcp-sector-head"><span>${sector.label}</span><small>${tasks.length} OS</small>${whatsappButton}</div>
-   <div class="pcp-list">${cards||(pcpSearchQuery?'<div class="pcp-empty">Nenhuma OS encontrada</div>':'<div class="pcp-empty">Fila vazia</div>')}</div>
+   <div class="pcp-sector-head">${sector.label}<small>${tasks.length} OS</small></div>
+   <div class="pcp-list">${cards||'<div class="pcp-empty">Fila vazia</div>'}</div>
   </div>`;
  }).join("");
  root.innerHTML=sectorMarkup;
- const searchCount=document.getElementById("pcpSearchCount");
- if(searchCount) searchCount.textContent=pcpSearchQuery ? `${pending} resultado(s) encontrado(s)` : "";
  // Os indicadores foram removidos do layout; atualiza apenas os elementos que ainda existem.
  const assignedEl=document.getElementById("pcpAssigned");
  const pendingEl=document.getElementById("pcpPending");
@@ -1075,25 +1139,6 @@ function renderPcp(){
  if(doneEl) doneEl.textContent=done;
  if(syncEl) syncEl.textContent=lastApiUpdate?"Holdprint • "+lastApiUpdate.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Aguardando Holdprint";
 }
-function sendPcpSectorWhatsApp(sectorId){
- const recipients={
-  arte:{name:"Isabella",phone:"5516997559295"},
-  producao:{name:"Thami",phone:"5518996668944"},
-  serralheria:{name:"Gildo",phone:"5516982232604"},
-  instalacao:{name:"Wesley",phone:"5516997024566"}
- };
- const recipient=recipients[sectorId];
- if(!recipient)return;
- const sector=PCP_SECTORS.find(item=>item.id===sectorId);
- const tasks=Object.values(pcpAssignments).filter(item=>item.sectors&&item.sectors[sectorId]&&!item.sectors[sectorId].done);
- if(!tasks.length){alert("Não há jobs pendentes na fila de "+(sector?.label||"setor")+".");return;}
- const lines=tasks.map(item=>`• OS #${item.jobId} — ${item.desc||item.name||"Serviço não informado"}`);
- const date=new Date().toLocaleDateString("pt-BR");
- const message=`Bom dia, ${recipient.name}! Seguem os jobs de ${sector?.label||"seu setor"} para hoje (${date}):\n\n${lines.join("\n")}\n\nPor favor, confira as atividades. Qualquer dúvida, avise a produção.`;
- const url=`https://wa.me/${recipient.phone}?text=${encodeURIComponent(message)}`;
- window.open(url,"_blank","noopener,noreferrer");
-}
-
 function openPcpAdmin(){
  const modal=document.getElementById("pcpModal");
  const rows=document.getElementById("pcpJobRows");
@@ -1134,7 +1179,7 @@ function savePcpAssignments(){
    delete pcpAssignments[id];
   }
  });
- persistPcpAssignments();renderPcp();closePcpAdmin();
+ persistPcpAssignments();renderPcp();closePcpAdmin();savePcpAssignmentsToCloud();
 }
 function togglePcpDone(jobId,sectorId){
  const item=pcpAssignments[String(jobId)];
@@ -1143,11 +1188,14 @@ function togglePcpDone(jobId,sectorId){
  if(state.done)return;
  state.done=true;
  state.doneAt=new Date().toISOString();
- persistPcpAssignments();renderPcp();
+ persistPcpAssignments();renderPcp();savePcpAssignmentsToCloud();
 }
 document.getElementById("pcpModal")?.addEventListener("click",event=>{
  if(event.target.id==="pcpModal")closePcpAdmin();
 });
+
+// Sincronização compartilhada do PCP entre todos os computadores.
+startPcpFirebase();
 
 
 const SOUND_ENABLED_KEY = 'arasigns_sound_enabled';
