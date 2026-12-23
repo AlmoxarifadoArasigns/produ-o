@@ -720,6 +720,12 @@ body>*{position:relative;z-index:1}
  .production-pcp-column .pcp-task button{font-size:11px;padding:8px 10px}
 }
 
+
+/* Botão de envio rápido dos jobs do setor pelo WhatsApp */
+.pcp-sector-head{display:flex;align-items:center;gap:6px}
+.pcp-sector-head>span{min-width:0}
+.pcp-whatsapp-btn{margin-left:auto;border:1px solid #25d366;background:#123b2b;color:#7cf0a7;border-radius:6px;padding:4px 6px;font-size:9px;font-weight:800;line-height:1.2;cursor:pointer;white-space:nowrap}
+.pcp-whatsapp-btn:hover{background:#17613d;color:#fff}
 </style>
 </head>
 <body>
@@ -1050,8 +1056,9 @@ function renderPcp(){
     <button type="button" onclick="togglePcpDone('${escapeHtml(item.jobId)}','${sector.id}')">✓ DAR BAIXA</button>
    </article>`;
   }).join("");
+  const whatsappButton = `<button class="pcp-whatsapp-btn" type="button" title="Enviar jobs de ${sector.label} para o responsável no WhatsApp" aria-label="Enviar jobs de ${sector.label} para o responsável no WhatsApp" onclick="sendPcpSectorWhatsApp('${sector.id}')">WhatsApp ↗</button>`;
   return `<div class="pcp-sector" style="--pcp-color:${sector.color}">
-   <div class="pcp-sector-head">${sector.label}<small>${tasks.length} OS</small></div>
+   <div class="pcp-sector-head"><span>${sector.label}</span><small>${tasks.length} OS</small>${whatsappButton}</div>
    <div class="pcp-list">${cards||(pcpSearchQuery?'<div class="pcp-empty">Nenhuma OS encontrada</div>':'<div class="pcp-empty">Fila vazia</div>')}</div>
   </div>`;
  }).join("");
@@ -1068,6 +1075,25 @@ function renderPcp(){
  if(doneEl) doneEl.textContent=done;
  if(syncEl) syncEl.textContent=lastApiUpdate?"Holdprint • "+lastApiUpdate.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Aguardando Holdprint";
 }
+function sendPcpSectorWhatsApp(sectorId){
+ const recipients={
+  arte:{name:"Isabella",phone:"5516997559295"},
+  producao:{name:"Thami",phone:"5518996668944"},
+  serralheria:{name:"Gildo",phone:"5516982232604"},
+  instalacao:{name:"Wesley",phone:"5516997024566"}
+ };
+ const recipient=recipients[sectorId];
+ if(!recipient)return;
+ const sector=PCP_SECTORS.find(item=>item.id===sectorId);
+ const tasks=Object.values(pcpAssignments).filter(item=>item.sectors&&item.sectors[sectorId]&&!item.sectors[sectorId].done);
+ if(!tasks.length){alert("Não há jobs pendentes na fila de "+(sector?.label||"setor")+".");return;}
+ const lines=tasks.map(item=>`• OS #${item.jobId} — ${item.desc||item.name||"Serviço não informado"}`);
+ const date=new Date().toLocaleDateString("pt-BR");
+ const message=`Bom dia, ${recipient.name}! Seguem os jobs de ${sector?.label||"seu setor"} para hoje (${date}):\n\n${lines.join("\n")}\n\nPor favor, confira as atividades. Qualquer dúvida, avise a produção.`;
+ const url=`https://wa.me/${recipient.phone}?text=${encodeURIComponent(message)}`;
+ window.open(url,"_blank","noopener,noreferrer");
+}
+
 function openPcpAdmin(){
  const modal=document.getElementById("pcpModal");
  const rows=document.getElementById("pcpJobRows");
