@@ -1056,7 +1056,7 @@ function renderPcp(){
     <button type="button" onclick="togglePcpDone('${escapeHtml(item.jobId)}','${sector.id}')">✓ DAR BAIXA</button>
    </article>`;
   }).join("");
-  const whatsappButton = `<button class="pcp-whatsapp-btn" type="button" title="Enviar jobs de ${sector.label} para o responsável no WhatsApp" aria-label="Enviar jobs de ${sector.label} para o responsável no WhatsApp" onclick="sendPcpSectorWhatsApp('${sector.id}')">WhatsApp ↗</button>`;
+  const whatsappButton = `<button class="pcp-whatsapp-btn" type="button" title="Enviar jobs de ${sector.label} para o responsável no WhatsApp" aria-label="Enviar jobs de ${sector.label} para o responsável no WhatsApp" onclick="sendPcpSectorWhatsApp('${sector.id}')">↗</button>`;
   return `<div class="pcp-sector" style="--pcp-color:${sector.color}">
    <div class="pcp-sector-head"><span>${sector.label}</span><small>${tasks.length} OS</small>${whatsappButton}</div>
    <div class="pcp-list">${cards||(pcpSearchQuery?'<div class="pcp-empty">Nenhuma OS encontrada</div>':'<div class="pcp-empty">Fila vazia</div>')}</div>
