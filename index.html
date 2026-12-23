@@ -610,15 +610,15 @@ body>*{position:relative;z-index:1}
 .pcp-kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .pcp-kpi{background:#0a1118;border:1px solid #293b4b;border-radius:8px;padding:7px 10px;font-size:10px;color:#aebdca}
 .pcp-kpi b{color:#fff;font-size:14px;margin-right:4px}
-.pcp-sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.pcp-sector{background:#0b131b;border:1px solid #2a3b4a;border-top:3px solid var(--pcp-color);border-radius:10px;min-height:118px;overflow:hidden}
-.pcp-sector-head{display:flex;justify-content:space-between;align-items:center;padding:10px 11px;border-bottom:1px solid #253545;font-size:11px;font-weight:900}
-.pcp-sector-head small{color:#9aabba;font-size:10px}
-.pcp-list{padding:8px;display:grid;gap:7px}
-.pcp-task{background:#172431;border:1px solid #2c4052;border-radius:8px;padding:8px}
-.pcp-task-top{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:900}
-.pcp-task-desc{font-size:10px;color:#aab8c6;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pcp-task button{margin-top:7px;border:1px solid #3c5264;background:#213242;color:#dce8f2;border-radius:6px;padding:5px 7px;font-size:9px;font-weight:800}
+.pcp-sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.pcp-sector{background:#0b131b;border:1px solid #40505f;border-top:5px solid var(--pcp-color);border-radius:11px;min-height:142px;overflow:hidden;box-shadow:0 0 0 1px #ffffff08}
+.pcp-sector-head{display:flex;justify-content:space-between;align-items:center;padding:12px 10px;border-bottom:1px solid #253545;font-size:13px;font-weight:950;letter-spacing:.25px;color:var(--pcp-color)}
+.pcp-sector-head small{color:#d5e0e9;font-size:11px;font-weight:800}
+.pcp-list{padding:9px;display:grid;gap:8px}
+.pcp-task{background:#172431;border:1px solid #40505f;border-left:4px solid var(--pcp-color);border-radius:8px;padding:9px}
+.pcp-task-top{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:900}
+.pcp-task-desc{font-size:11px;color:#c1ccd6;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcp-task button{margin-top:8px;border:1px solid var(--pcp-color);background:#213242;color:#f1f6fa;border-radius:7px;padding:6px 8px;font-size:10px;font-weight:850}
 .pcp-task.done{opacity:.58}
 .pcp-task.done .pcp-task-top span:first-child{text-decoration:line-through}
 .pcp-empty{padding:13px 8px;color:#718496;font-size:10px;text-align:center}
@@ -959,10 +959,10 @@ function loadHoldprint(){
 // PCP integrado: consome o mesmo array "jobs" atualizado pelo Holdprint.
 const PCP_KEY = "arasigns_pcp_assignments_v1";
 const PCP_SECTORS = [
- {id:"arte",label:"ARTE",color:"#a879ff"},
- {id:"producao",label:"PRODUÇÃO",color:"#56a9ff"},
- {id:"serralheria",label:"SERRALHERIA",color:"#42c78a"},
- {id:"instalacao",label:"INSTALAÇÃO",color:"#ff9a38"}
+ {id:"arte",label:"ARTE",color:"#ffd43b"},
+ {id:"producao",label:"PRODUÇÃO",color:"#3296ff"},
+ {id:"serralheria",label:"SERRALHERIA",color:"#35c978"},
+ {id:"instalacao",label:"INSTALAÇÃO",color:"#ff4d4f"}
 ];
 let pcpAssignments = loadPcpAssignments();
 
@@ -989,7 +989,7 @@ function renderPcp(){
   const cards=tasks.map(item=>{
    return `<article class="pcp-task">
     <div class="pcp-task-top"><span>OS #${escapeHtml(item.jobId)}</span></div>
-    <div class="pcp-task-desc" title="${escapeHtml(item.name)}">${escapeHtml(item.name||"Cliente não informado")} • ${escapeHtml(item.desc||"Serviço não informado")}</div>
+    <div class="pcp-task-desc" title="${escapeHtml(item.desc||"Serviço não informado")}">${escapeHtml(item.desc||"Serviço não informado")}</div>
     <button type="button" onclick="togglePcpDone('${escapeHtml(item.jobId)}','${sector.id}')">✓ DAR BAIXA</button>
    </article>`;
   }).join("");
@@ -1020,7 +1020,7 @@ function openPcpAdmin(){
     const checked=!!(saved.sectors&&saved.sectors[sector.id]&&!saved.sectors[sector.id].done);
     return `<label class="pcp-check"><input type="checkbox" data-pcp-job="${escapeHtml(job.id)}" data-pcp-sector="${sector.id}" ${checked?"checked":""}>${sector.label}</label>`;
    }).join("");
-   return `<div class="pcp-job-row"><div class="pcp-job-info"><b>OS #${escapeHtml(job.id)}</b><span>${escapeHtml(job.name)} • ${escapeHtml(job.desc)}</span></div><div class="pcp-checks">${checks}</div></div>`;
+   return `<div class="pcp-job-row"><div class="pcp-job-info"><b>OS #${escapeHtml(job.id)}</b><span>${escapeHtml(job.desc||"Serviço não informado")}</span></div><div class="pcp-checks">${checks}</div></div>`;
   }).join("");
  }
  modal.classList.add("open");
